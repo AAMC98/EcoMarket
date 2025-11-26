@@ -1,0 +1,8 @@
+# ¿Qué es el patrón Circuit Breaker?
+En mis propias palabras, el patrón Circuit Breaker es una técnica de diseño que protege a un sistema de fallos en cascada cuando un servicio externo (como otra API) empieza a fallar repetidamente. Funciona como un interruptor: si detecta demasiados errores en un periodo corto, “abre el circuito” y bloquea temporalmente nuevas peticiones, permitiendo que el sistema principal siga funcionando sin sobrecargar el servicio fallido.
+
+# ¿Cómo actuaría un Circuit Breaker si la API de la sucursal no puede comunicarse con la API central repetidamente?
+Si la API de la sucursal intenta notificar a la central varias veces y falla (por ejemplo, por problemas de red), el Circuit Breaker detectaría estos errores y dejaría de intentar comunicarse por un tiempo. Durante ese periodo, las notificaciones no se enviarían y la sucursal podría registrar los intentos fallidos para reintentarlos más tarde, evitando saturar la red o el servicio central.
+
+# ¿Por qué una estrategia de Timeout simple no es suficiente, y qué ventaja clave ofrece el Circuit Breaker?
+Un timeout solo limita cuánto tiempo espera una petición antes de fallar, pero si el servicio externo sigue caído, el sistema seguirá intentando y fallando, lo que puede causar lentitud y sobrecarga. El Circuit Breaker, en cambio, “corta” los intentos después de varios fallos, protegiendo al sistema principal y permitiendo que se recupere sin seguir gastando recursos en peticiones que probablemente fallarán. La ventaja clave es que previene fallos en cascada y mejora la resiliencia general del sistema.

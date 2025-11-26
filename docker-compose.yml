@@ -1,0 +1,226 @@
+version: '3.8'
+
+services:
+  # --- Week 4: Messaging Infrastructure ---
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: ecomarket-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ecomarket_user
+      RABBITMQ_DEFAULT_PASS: ecomarket_password
+    healthcheck:
+      test: ["CMD", "rabbitmqctl", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ecomarket-net
+
+  # --- Week 8: Authentication Service ---
+  auth-service:
+    build:
+      context: ./Semana8
+      dockerfile: Dockerfile
+    container_name: ecomarket-auth
+    ports:
+      - "8002:8002"
+    environment:
+      - JWT_SECRET=secreto_super_seguro_para_desarrollo
+    networks:
+      - ecomarket-net
+
+  # --- Week 3: Central API ---
+  central-api:
+    build:
+      context: ./Semana5
+      dockerfile: Dockerfile
+    container_name: ecomarket-central
+    command: uvicorn central_api:app --host 0.0.0.0 --port 8000
+    volumes:
+      - ./Semana5:/app
+    ports:
+      - "8000:8000"
+    environment:
+      - AUTH_SERVICE_URL=http://auth-service:8002
+      - JWT_SECRET=secreto_super_seguro_para_desarrollo
+      - RABBITMQ_HOST=rabbitmq
+      - DB_HOST=pg_primary
+      - DB_USER=postgres
+      - DB_PASS=password
+      - DB_NAME=ecomarket
+    depends_on:
+      - auth-service
+      - rabbitmq
+      - pg_primary
+    networks:
+      - ecomarket-net
+
+  # --- Week 3: Branch API (Autonomous) ---
+  sucursal-api:
+    build:
+      context: ./Semana5
+      dockerfile: Dockerfile
+    container_name: ecomarket-sucursal
+    command: uvicorn sucursal_api:app --host 0.0.0.0 --port 8001
+    volumes:
+      - ./Semana5:/app
+    ports:
+      - "8001:8001"
+    environment:
+      - CENTRAL_API_URL=http://central-api:8000
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_USER=ecomarket_user
+      - RABBITMQ_PASS=ecomarket_password
+    depends_on:
+      - central-api
+      - rabbitmq
+    restart: on-failure
+    networks:
+      - ecomarket-net
+
+  # --- Week 5: Bridge Consumer (RabbitMQ -> Central API) ---
+  bridge-consumer:
+    build:
+      context: ./Semana5
+      dockerfile: Dockerfile
+    container_name: ecomarket-bridge
+    command: python bridge_consumer.py
+    environment:
+      - CENTRAL_API_URL=http://central-api:8000
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_USER=ecomarket_user
+      - RABBITMQ_PASS=ecomarket_password
+    depends_on:
+      - central-api
+      - rabbitmq
+    networks:
+      - ecomarket-net
+
+  # --- Week 4: Analytics Consumer ---
+  analytics-consumer:
+    build:
+      context: ./Semana4
+      dockerfile: Dockerfile
+    container_name: ecomarket-analytics
+    command: python analytics_consumer.py
+    environment:
+      - RABBIT_HOST=rabbitmq
+      - RABBIT_USER=ecomarket_user
+      - RABBIT_PASS=ecomarket_password
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - ecomarket-net
+    healthcheck:
+      disable: true
+
+  # --- Week 6: Nginx Load Balancer / Gateway ---
+  nginx:
+    image: nginx:latest
+    container_name: ecomarket-gateway
+    volumes:
+      - ./Semana6/nginx_integrated.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "80:80"
+    depends_on:
+      - central-api
+      - auth-service
+      - sucursal-api
+    networks:
+      - ecomarket-net
+
+  # --- Week 7: Database Infrastructure (PostgreSQL + Sharding + Replication) ---
+  pg_primary:
+    image: postgres:14-alpine
+    container_name: pg_primary
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ecomarket
+    volumes:
+      - pg_primary_data:/var/lib/postgresql/data
+      - ./Semana7/docker/postgres/init-primary.sh:/docker-entrypoint-initdb.d/init-primary.sh
+      - ./Semana7/docker/postgres/postgresql.conf:/etc/postgresql/postgresql.conf
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    ports:
+      - "5432:5432"
+    networks:
+      - ecomarket-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  pg_replica1:
+    image: postgres:14-alpine
+    container_name: pg_replica1
+    environment:
+      PGPASSWORD: replicator_pass
+    depends_on:
+      pg_primary:
+        condition: service_healthy
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./Semana7/docker/postgres/init-replica.sh:/init-replica.sh
+    entrypoint: ["/bin/bash", "/init-replica.sh"]
+    networks:
+      - ecomarket-net
+
+  pg_replica2:
+    image: postgres:14-alpine
+    container_name: pg_replica2
+    environment:
+      PGPASSWORD: replicator_pass
+    depends_on:
+      pg_primary:
+        condition: service_healthy
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./Semana7/docker/postgres/init-replica.sh:/init-replica.sh
+    entrypoint: ["/bin/bash", "/init-replica.sh"]
+    networks:
+      - ecomarket-net
+
+  shard_a:
+    image: postgres:14-alpine
+    container_name: shard_a
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ecomarket_shard_0
+    volumes:
+      - shard_a_data:/var/lib/postgresql/data
+    ports:
+      - "5435:5432"
+    networks:
+      - ecomarket-net
+
+  shard_b:
+    image: postgres:14-alpine
+    container_name: shard_b
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ecomarket_shard_1
+    volumes:
+      - shard_b_data:/var/lib/postgresql/data
+    ports:
+      - "5436:5432"
+    networks:
+      - ecomarket-net
+
+networks:
+  ecomarket-net:
+    driver: bridge
+
+volumes:
+  pg_primary_data:
+  shard_a_data:
+  shard_b_data:

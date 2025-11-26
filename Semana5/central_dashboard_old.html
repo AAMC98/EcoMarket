@@ -1,0 +1,375 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoMarket Central Dashboard</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- CSS personalizado -->
+    <link rel="stylesheet" href="/static/central_dashboard.css">
+</head>
+<body>
+    <!-- Contenedor principal -->
+    <div class="container-fluid py-4">
+        <!-- Título principal -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1 class="dashboard-title text-center">
+                    <i class="bi bi-shop-window me-3"></i>
+                    EcoMarket Central Dashboard
+                </h1>
+            </div>
+        </div>
+
+        <!-- Título Principal del Dashboard -->
+        <div class="dashboard-title">
+            <i class="bi bi-shop me-3"></i>EcoMarket Dashboard
+        </div>
+
+        <!-- Primera fila: Agregar Producto y Resumen General -->
+        <div class="row g-4 mb-4">
+            <!-- Sección Agregar Producto -->
+            <!-- Esta sección es SOLO para crear nuevos productos en el inventario central -->
+            <div class="col-lg-6 col-md-6">
+                <div class="card shadow-sm">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-plus-circle me-2"></i>Agregar Producto
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Formulario de agregar producto -->
+                        <form id="productForm" class="mb-3">
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <input type="number" class="form-control" id="productId" placeholder="ID del producto" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="text" class="form-control" id="productName" placeholder="Nombre del producto" required>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <input type="number" step="0.01" class="form-control" id="productPrice" placeholder="Precio" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <input type="number" class="form-control" id="productStock" placeholder="Stock inicial" required>
+                                </div>
+                            </div>
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="bi bi-save me-1"></i>Agregar
+                                </button>
+                                <button type="button" class="btn btn-secondary" onclick="resetForm()">
+                                    <i class="bi bi-arrow-clockwise me-1"></i>Limpiar
+                                </button>
+                            </div>
+                        </form>
+
+                        <!-- Mensaje de respuesta del formulario -->
+                        <div id="formMsg"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sección Resumen -->
+            <div class="col-lg-6 col-md-6">
+                <div class="card shadow-sm">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-graph-up me-2"></i>Resumen General
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-6">
+                                <div class="summary-item">
+                                    <div class="summary-number text-primary" id="totalProducts">0</div>
+                                    <div class="summary-label">Productos</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="summary-item">
+                                    <div class="summary-number text-success" id="totalStock">0</div>
+                                    <div class="summary-label">Stock Total</div>
+                                </div>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="badge bg-success">
+                                <i class="bi bi-check-circle me-1"></i>Sistema Activo
+                            </span>
+                            <span class="badge bg-info">
+                                Sucursales: <span id="branchCount">1</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Segunda fila: Inventario Central -->
+        <div class="row g-4 mb-4">
+            <!-- Sección Inventario Central -->
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-box-seam me-2"></i>Inventario Central
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Campo de búsqueda para inventario central -->
+                        <div class="row g-2 mb-3">
+                            <div class="col-12">
+                                <input type="text" class="form-control" id="centralSearchInput" placeholder="Buscar en inventario central...">
+                            </div>
+                        </div>
+                        
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre</th>
+                                        <th>Precio</th>
+                                        <th>Stock</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventoryBody">
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted">
+                                            <i class="bi bi-hourglass-split me-1"></i>Cargando inventario...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Controles de paginación para inventario central -->
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <small class="text-muted" id="centralPaginationInfo">Mostrando 0 de 0 productos</small>
+                            <nav aria-label="Paginación Inventario Central">
+                                <ul class="pagination pagination-sm mb-0" id="centralPagination">
+                                    <li class="page-item disabled">
+                                        <button class="page-link" onclick="CentralPagination.previousPage()" aria-label="Anterior">
+                                            <i class="bi bi-chevron-left"></i>
+                                        </button>
+                                    </li>
+                                    <li class="page-item active">
+                                        <span class="page-link">1</span>
+                                    </li>
+                                    <li class="page-item disabled">
+                                        <button class="page-link" onclick="CentralPagination.nextPage()" aria-label="Siguiente">
+                                            <i class="bi bi-chevron-right"></i>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tercera fila: Ventas Recientes, Inventario Sucursal -->
+        <div class="row g-4">
+            <!-- Sección Ventas Recientes -->
+            <div class="col-lg-6 col-md-12">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-cash-coin me-2"></i>Ventas Recientes
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Sucursal</th>
+                                        <th>Producto</th>
+                                        <th>Cantidad</th>
+                                        <th>Precio</th>
+                                        <th>Fecha</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="salesBody">
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted">
+                                            <i class="bi bi-hourglass-split me-1"></i>Cargando ventas...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sección Inventario Sucursal -->
+            <!-- Esta sección permite buscar productos del inventario central y gestionarlos por sucursal -->
+            <div class="col-lg-6 col-md-12">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">
+                            <i class="bi bi-building me-2"></i>Inventario Sucursal
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <!-- Controles para gestionar inventario de sucursal -->
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-8">
+                                <input type="text" class="form-control" id="searchInput" placeholder="Buscar producto...">
+                            </div>
+                            <div class="col-md-4">
+                                <select class="form-select" id="branchSelect">
+                                    <option value="http://localhost:8001">Sucursal 001</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Nombre</th>
+                                        <th>Precio</th>
+                                        <th>Stock</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="branchInventoryBody">
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted">
+                                            <i class="bi bi-hourglass-split me-1"></i>Cargando inventario de sucursal...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Controles de paginación para inventario sucursal -->
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <small class="text-muted" id="branchPaginationInfo">Mostrando 0 de 0 productos</small>
+                            <nav aria-label="Paginación Inventario Sucursal">
+                                <ul class="pagination pagination-sm mb-0" id="branchPagination">
+                                    <li class="page-item disabled">
+                                        <button class="page-link" onclick="BranchPagination.previousPage()" aria-label="Anterior">
+                                            <i class="bi bi-chevron-left"></i>
+                                        </button>
+                                    </li>
+                                    <li class="page-item active">
+                                        <span class="page-link">1</span>
+                                    </li>
+                                    <li class="page-item disabled">
+                                        <button class="page-link" onclick="BranchPagination.nextPage()" aria-label="Siguiente">
+                                            <i class="bi bi-chevron-right"></i>
+                                        </button>
+                                    </li>
+                                </ul>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para editar producto del inventario central -->
+    <div class="modal fade" id="editCentralModal" tabindex="-1" aria-labelledby="editCentralModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editCentralModalLabel">
+                        <i class="bi bi-pencil-square me-2"></i>Editar Producto Central
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editCentralForm">
+                        <div class="mb-3">
+                            <label for="editCentralId" class="form-label">ID del Producto</label>
+                            <input type="number" class="form-control" id="editCentralId" readonly>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editCentralName" class="form-label">Nombre</label>
+                            <input type="text" class="form-control" id="editCentralName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editCentralPrice" class="form-label">Precio</label>
+                            <input type="number" step="0.01" class="form-control" id="editCentralPrice" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editCentralStock" class="form-label">Stock</label>
+                            <input type="number" class="form-control" id="editCentralStock" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle me-1"></i>Cancelar
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="updateCentralProduct()">
+                        <i class="bi bi-save me-1"></i>Guardar Cambios
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para editar producto del inventario de sucursal -->
+    <div class="modal fade" id="editBranchModal" tabindex="-1" aria-labelledby="editBranchModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editBranchModalLabel">
+                        <i class="bi bi-pencil-square me-2"></i>Editar Producto Sucursal
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editBranchForm">
+                        <div class="mb-3">
+                            <label for="editBranchId" class="form-label">ID del Producto</label>
+                            <input type="number" class="form-control" id="editBranchId" readonly>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editBranchName" class="form-label">Nombre</label>
+                            <input type="text" class="form-control" id="editBranchName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editBranchPrice" class="form-label">Precio</label>
+                            <input type="number" step="0.01" class="form-control" id="editBranchPrice" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editBranchStock" class="form-label">Stock</label>
+                            <input type="number" class="form-control" id="editBranchStock" required>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-circle me-1"></i>Cancelar
+                    </button>
+                    <button type="button" class="btn btn-primary" onclick="updateBranchProduct()">
+                        <i class="bi bi-save me-1"></i>Guardar Cambios
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- JavaScript personalizado -->
+    <script src="/static/central_dashboard.js"></script>
+</body>
+</html>
