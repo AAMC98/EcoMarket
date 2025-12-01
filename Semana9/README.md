@@ -1,4 +1,4 @@
-# Semana 9: Seguridad Avanzada y Despliegue Seguro (Hito 2) 🛡️
+# Semana 9: Seguridad Avanzada y Despliegue Seguro 🛡️
 
 En esta semana final del Hito 2, transformamos EcoMarket de un sistema funcional pero inseguro a una **"Fortaleza Digital"**. Implementamos una arquitectura de producción robusta utilizando **SSL Termination**, **Gestión de Secretos** y **Auditorías de Seguridad**.
 
@@ -18,7 +18,7 @@ En esta semana final del Hito 2, transformamos EcoMarket de un sistema funcional
     *   Análisis de vulnerabilidades y remediación.
     *   Documentación técnica de seguridad.
 
-## 🎥 Video Demo (Hito 2)
+## 🎥 Video Demo
 
 Aquí se encuentra la demostración del flujo E2E seguro, cubriendo despliegue, HTTPS y autenticación JWT.
 
@@ -65,11 +65,6 @@ Los cambios de código y configuración de esta semana se aplicaron transversalm
 *   **[REPORTE_AUDITORIA_SECRETOS.md](./REPORTE_AUDITORIA_SECRETOS.md)**: Análisis de exposición de credenciales.
 *   **[AUDITORIA_CODIGO.md](./AUDITORIA_CODIGO.md)**: Revisión estática del código fuente.
 
-### 🧠 Profundización Teórica
-*   **[PREGUNTAS_PROFUNDIZACION_FASE1.md](./PREGUNTAS_PROFUNDIZACION_FASE1.md)**: Conceptos básicos de criptografía y HTTPS.
-*   **[PREGUNTAS_PROFUNDIZACION_FASE2.md](./PREGUNTAS_PROFUNDIZACION_FASE2.md)**: Gestión de secretos y variables de entorno.
-*   **[RESPUESTAS_PROFUNDIZACION_FASE3.md](./RESPUESTAS_PROFUNDIZACION_FASE3.md)**: Arquitectura avanzada, mTLS y HTTP/3.
-
 ## 🚀 Cómo Ejecutar el Entorno Seguro
 
 1.  **Certificados:** Asegúrate de tener `server.crt` y `server.key` en la carpeta `certs/`.
@@ -83,4 +78,4 @@ Los cambios de código y configuración de esta semana se aplicaron transversalm
     *   **API Auth:** Interna, accesible vía Gateway.
 
 ---
-*EcoMarket Hito 2 - Programación Distribuida del Lado Servidor*
+*EcoMarket - Programación Distribuida del Lado Servidor*
