@@ -9,8 +9,8 @@ services:
       - "5672:5672"
       - "15672:15672"
     environment:
-      RABBITMQ_DEFAULT_USER: ecomarket_user
-      RABBITMQ_DEFAULT_PASS: ecomarket_password
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
     healthcheck:
       test: ["CMD", "rabbitmqctl", "status"]
       interval: 10s
@@ -27,8 +27,12 @@ services:
     container_name: ecomarket-auth
     ports:
       - "8002:8002"
+    volumes:
+      - ./certs:/app/certs:ro
     environment:
-      - JWT_SECRET=secreto_super_seguro_para_desarrollo
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@pg_primary:5432/ecomarket
     networks:
       - ecomarket-net
 
@@ -38,18 +42,22 @@ services:
       context: ./Semana5
       dockerfile: Dockerfile
     container_name: ecomarket-central
-    command: uvicorn central_api:app --host 0.0.0.0 --port 8000
+    command: >
+      uvicorn central_api:app 
+      --host 0.0.0.0 
+      --port 8000
     volumes:
       - ./Semana5:/app
+      - ./certs:/app/certs:ro
     ports:
       - "8000:8000"
     environment:
       - AUTH_SERVICE_URL=http://auth-service:8002
-      - JWT_SECRET=secreto_super_seguro_para_desarrollo
+      - JWT_SECRET=${JWT_SECRET}
       - RABBITMQ_HOST=rabbitmq
       - DB_HOST=pg_primary
-      - DB_USER=postgres
-      - DB_PASS=password
+      - DB_USER=${POSTGRES_USER}
+      - DB_PASS=${DB_PASS}
       - DB_NAME=ecomarket
     depends_on:
       - auth-service
@@ -67,13 +75,20 @@ services:
     command: uvicorn sucursal_api:app --host 0.0.0.0 --port 8001
     volumes:
       - ./Semana5:/app
+      - ./certs:/app/certs:ro
     ports:
       - "8001:8001"
     environment:
       - CENTRAL_API_URL=http://central-api:8000
+      - SSL_CERT_FILE=/app/certs/server.crt
       - RABBITMQ_HOST=rabbitmq
-      - RABBITMQ_USER=ecomarket_user
-      - RABBITMQ_PASS=ecomarket_password
+      - RABBITMQ_USER=${RABBITMQ_DEFAULT_USER}
+      - RABBITMQ_PASS=${RABBITMQ_DEFAULT_PASS}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request as u;resp=u.urlopen('http://127.0.0.1:8001/');sys.exit(0 if resp.getcode()==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     depends_on:
       - central-api
       - rabbitmq
@@ -88,11 +103,17 @@ services:
       dockerfile: Dockerfile
     container_name: ecomarket-bridge
     command: python bridge_consumer.py
+    volumes:
+      - ./Semana5:/app
+      - ./certs:/app/certs:ro
     environment:
       - CENTRAL_API_URL=http://central-api:8000
+      - REQUESTS_CA_BUNDLE=/app/certs/server.crt
       - RABBITMQ_HOST=rabbitmq
-      - RABBITMQ_USER=ecomarket_user
-      - RABBITMQ_PASS=ecomarket_password
+      - RABBITMQ_USER=${RABBITMQ_DEFAULT_USER}
+      - RABBITMQ_PASS=${RABBITMQ_DEFAULT_PASS}
+    healthcheck:
+      disable: true
     depends_on:
       - central-api
       - rabbitmq
@@ -108,8 +129,8 @@ services:
     command: python analytics_consumer.py
     environment:
       - RABBIT_HOST=rabbitmq
-      - RABBIT_USER=ecomarket_user
-      - RABBIT_PASS=ecomarket_password
+      - RABBIT_USER=${RABBITMQ_DEFAULT_USER}
+      - RABBIT_PASS=${RABBITMQ_DEFAULT_PASS}
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -124,8 +145,10 @@ services:
     container_name: ecomarket-gateway
     volumes:
       - ./Semana6/nginx_integrated.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
     ports:
       - "80:80"
+      - "443:443"
     depends_on:
       - central-api
       - auth-service
@@ -138,8 +161,8 @@ services:
     image: postgres:14-alpine
     container_name: pg_primary
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ecomarket
     volumes:
       - pg_primary_data:/var/lib/postgresql/data
@@ -160,7 +183,7 @@ services:
     image: postgres:14-alpine
     container_name: pg_replica1
     environment:
-      PGPASSWORD: replicator_pass
+      PGPASSWORD: ${PG_REPLICA_PASSWORD}
     depends_on:
       pg_primary:
         condition: service_healthy
@@ -176,7 +199,7 @@ services:
     image: postgres:14-alpine
     container_name: pg_replica2
     environment:
-      PGPASSWORD: replicator_pass
+      PGPASSWORD: ${PG_REPLICA_PASSWORD}
     depends_on:
       pg_primary:
         condition: service_healthy
@@ -192,8 +215,8 @@ services:
     image: postgres:14-alpine
     container_name: shard_a
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ecomarket_shard_0
     volumes:
       - shard_a_data:/var/lib/postgresql/data
@@ -206,8 +229,8 @@ services:
     image: postgres:14-alpine
     container_name: shard_b
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ecomarket_shard_1
     volumes:
       - shard_b_data:/var/lib/postgresql/data

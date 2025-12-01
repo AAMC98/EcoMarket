@@ -7,9 +7,9 @@ Integrates Week 3 UI/UX with Week 8 Auth & Microservices
 
 // Configuración global
 const CONFIG = {
-    centralAPI: 'http://localhost:8000',
-    authAPI: 'http://localhost:8002',
-    defaultBranch: 'http://localhost:8001',
+    centralAPI: window.location.origin,
+    authAPI: window.location.origin + '/api/auth',
+    defaultBranch: window.location.origin + '/api/sucursal',
     updateInterval: 30000, // 30 segundos
     animationDelay: 300
 };
@@ -136,16 +136,19 @@ const AuthManager = {
         const userSection = document.getElementById('userSection');
         const usernameDisplay = document.getElementById('usernameDisplay');
         const btnAddProduct = document.getElementById('btnAddProduct');
+        const btnAddBranchProduct = document.getElementById('btnAddBranchProduct');
 
         if (AuthManager.isAuthenticated()) {
             if (btnLogin) btnLogin.style.display = 'none';
             if (userSection) userSection.style.display = 'flex';
             if (usernameDisplay) usernameDisplay.textContent = `Rol: ${AuthManager.role || 'Usuario'}`;
             if (btnAddProduct) btnAddProduct.style.display = 'block';
+            if (btnAddBranchProduct) btnAddBranchProduct.style.display = 'block';
         } else {
             if (btnLogin) btnLogin.style.display = 'block';
             if (userSection) userSection.style.display = 'none';
             if (btnAddProduct) btnAddProduct.style.display = 'none';
+            if (btnAddBranchProduct) btnAddBranchProduct.style.display = 'none';
         }
         
         // Re-render tables to update button visibility
@@ -308,15 +311,20 @@ const BranchManager = {
     fetchBranchInventory: async () => {
         try {
             Utils.showLoading('branchInventoryBody');
+            console.log(`Fetching branch inventory from: ${selectedBranch}/inventory`);
             const response = await fetch(`${selectedBranch}/inventory`);
             if (response.ok) {
                 branchInventoryData = await response.json();
                 BranchManager.renderBranchInventory();
+            } else {
+                console.error('Branch API Error:', response.status, response.statusText);
+                document.getElementById('branchInventoryBody').innerHTML = 
+                    `<tr><td colspan="5" class="text-center text-danger">Error del servidor: ${response.status}</td></tr>`;
             }
         } catch (e) {
             console.error('Error fetching branch inventory', e);
             document.getElementById('branchInventoryBody').innerHTML = 
-                `<tr><td colspan="5" class="text-center text-danger">Error de conexión con la sucursal</td></tr>`;
+                `<tr><td colspan="5" class="text-center text-danger">Error de conexión: ${e.message}</td></tr>`;
         }
     },
 
@@ -382,6 +390,7 @@ const BranchManager = {
     },
 
     updateBranchProduct: async (id, formData) => {
+        if (!AuthManager.checkAuth()) return;
         // Nota: Las sucursales pueden requerir auth o no, dependiendo de la implementación
         try {
             const response = await fetch(`${selectedBranch}/products/${id}`, {
@@ -405,6 +414,7 @@ const BranchManager = {
     },
 
     addBranchProduct: async (productData) => {
+        if (!AuthManager.checkAuth()) return;
         try {
             const response = await fetch(`${selectedBranch}/products`, {
                 method: 'POST',
@@ -426,6 +436,7 @@ const BranchManager = {
     },
 
     deleteBranchProduct: async (id) => {
+        if (!AuthManager.checkAuth()) return;
         if (!confirm('¿Está seguro de eliminar este producto de la sucursal?')) return;
         try {
             const response = await fetch(`${selectedBranch}/products/${id}`, {

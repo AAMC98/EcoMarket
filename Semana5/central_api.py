@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, BackgroundTasks, Request, Depends, H
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from pydantic import BaseModel
 from typing import Dict, List, Optional
 from datetime import datetime
@@ -19,6 +20,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 import jwt
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from app_config import settings
 
 # Configurar logging para ver las comunicaciones entre servicios
 logging.basicConfig(level=logging.INFO)
@@ -44,15 +46,11 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
 # ===== SECURITY CONFIG =====
-SECRET_KEY = os.getenv("JWT_SECRET", "secreto_super_seguro_para_desarrollo")
-ALGORITHM = "HS256"
+# SECRET_KEY, ALGORITHM moved to settings
 security = HTTPBearer()
 
 # ===== DB CONNECTION =====
-DB_HOST = os.getenv("DB_HOST", "pg_primary")
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASS = os.getenv("DB_PASS", "password")
-DB_NAME = os.getenv("DB_NAME", "ecomarket")
+# DB params moved to settings
 
 # Lista de réplicas de lectura disponibles
 READ_REPLICAS = ["pg_replica1", "pg_replica2"]
@@ -60,10 +58,10 @@ READ_REPLICAS = ["pg_replica1", "pg_replica2"]
 def get_db_connection():
     """Conexión al nodo PRIMARIO (Escritura/Lectura crítica)"""
     conn = psycopg2.connect(
-        host=DB_HOST,
-        user=DB_USER,
-        password=DB_PASS,
-        database=DB_NAME
+        host=settings.db_host,
+        user=settings.db_user,
+        password=settings.db_pass,
+        database=settings.db_name
     )
     return conn
 
@@ -77,9 +75,9 @@ def get_read_db_connection():
         logger.info(f"📖 Intentando leer desde réplica: {replica_host}")
         conn = psycopg2.connect(
             host=replica_host,
-            user=DB_USER,
-            password=DB_PASS,
-            database=DB_NAME,
+            user=settings.db_user,
+            password=settings.db_pass,
+            database=settings.db_name,
             connect_timeout=3
         )
         return conn
@@ -167,8 +165,8 @@ async def verify_token(credentials: HTTPAuthorizationCredentials = Depends(secur
     try:
         payload = jwt.decode(
             token, 
-            SECRET_KEY, 
-            algorithms=[ALGORITHM],
+            settings.jwt_secret, 
+            algorithms=[settings.jwt_algorithm],
             audience="ecomarket-api" # Debe coincidir con el 'aud' del Auth Service
         )
         return payload
@@ -310,4 +308,16 @@ async def dashboard(request: Request):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    
+    # Configuración HTTPS para desarrollo local
+    ssl_key = "./certs/server.key"
+    ssl_cert = "./certs/server.crt"
+    
+    # Verificar si existen certificados y si se solicita HTTPS explícitamente o estamos en local
+    # Nota: En Docker, usualmente Nginx maneja el SSL, así que esto es para ejecución directa
+    if os.path.exists(ssl_key) and os.path.exists(ssl_cert) and os.getenv("USE_HTTPS_DEV") == "true":
+        print("SECURE: Iniciando servidor en modo HTTPS (Puerto 8443)")
+        uvicorn.run(app, host="0.0.0.0", port=8443, ssl_keyfile=ssl_key, ssl_certfile=ssl_cert)
+    else:
+        print("INSECURE: Iniciando servidor en modo HTTP (Puerto 8000)")
+        uvicorn.run(app, host="0.0.0.0", port=8000)

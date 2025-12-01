@@ -61,13 +61,14 @@ El proyecto se construyó siguiendo un plan de estudios progresivo:
 *   **[Semana 4: Mensajería](./Semana4/README.md)** - Implementación de RabbitMQ y desacoplamiento.
 *   **[Semana 5: Monitoreo](./Semana5/README.md)** - Dashboards y métricas.
 *   **[Semana 8: Seguridad](./Semana8/README.md)** - Implementación de Autenticación JWT y seguridad.
+*   **[Semana 9: Despliegue Seguro (Hito 2)](./Semana9/README.md)** - HTTPS, SSL Termination, Secretos y Auditoría Final.
 
 ## Tecnologías Clave
 *   **Backend**: Python (FastAPI), Pydantic.
 *   **Frontend**: HTML5, CSS3 (Variables, Flexbox/Grid), JavaScript (ES6+).
-*   **Infraestructura**: Docker, Docker Compose.
+*   **Infraestructura**: Docker, Docker Compose, Nginx (Reverse Proxy).
 *   **Mensajería**: RabbitMQ (Pika).
-*   **Seguridad**: PyJWT, OAuth2.
+*   **Seguridad**: PyJWT, OAuth2, TLS 1.3.
 
 ---
 *Proyecto desarrollado para la asignatura de Programación Distribuida del Lado Servidor.*

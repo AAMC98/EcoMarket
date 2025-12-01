@@ -7,15 +7,15 @@ from typing import Optional, List
 from fastapi import FastAPI, HTTPException, Depends, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 from pydantic import BaseModel
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from app_config import settings
 
 # --- Configuración ---
-SECRET_KEY = os.getenv("JWT_SECRET", "secreto_super_seguro_para_desarrollo")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+# SECRET_KEY, ALGORITHM, etc. are now in settings
 REFRESH_TOKEN_EXPIRE_DAYS = 7
 
 # Simulación de Base de Datos
@@ -86,7 +86,7 @@ def crear_token(usuario_id: str, rol: str, expires_delta: Optional[timedelta] = 
         "iat": datetime.now(timezone.utc)
     })
     
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+    encoded_jwt = jwt.encode(to_encode, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     return encoded_jwt
 
 def crear_refresh_token(usuario_id: str):
@@ -100,7 +100,7 @@ def crear_refresh_token(usuario_id: str):
         "iat": ahora,
         "exp": expires
     }
-    token = jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
+    token = jwt.encode(payload, settings.jwt_refresh_secret, algorithm=settings.jwt_algorithm)
     
     # Guardar en "BD"
     refresh_tokens_db[jti] = {
@@ -127,8 +127,8 @@ async def verificar_jwt(token: str = Depends(oauth2_scheme)):
     try:
         payload = jwt.decode(
             token, 
-            SECRET_KEY, 
-            algorithms=[ALGORITHM],
+            settings.jwt_secret, 
+            algorithms=[settings.jwt_algorithm],
             options={"verify_signature": True, "verify_aud": True, "verify_iss": True},
             audience="ecomarket-api",
             issuer="ecomarket-auth-service"
@@ -160,7 +160,7 @@ async def login(request: Request, credenciales: Credenciales):
             headers={"WWW-Authenticate": "Bearer"},
         )
     
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token_expires = timedelta(minutes=settings.jwt_expire_minutes)
     access_token = crear_token(
         usuario_id=user["id"], 
         rol=user["role"], 
@@ -172,13 +172,13 @@ async def login(request: Request, credenciales: Credenciales):
         "access_token": access_token, 
         "refresh_token": refresh_token, 
         "token_type": "bearer",
-        "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60
+        "expires_in": settings.jwt_expire_minutes * 60
     }
 
 @app.post("/refresh", response_model=Token)
 async def refresh_access_token(request: RefreshTokenRequest):
     try:
-        payload = jwt.decode(request.refresh_token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(request.refresh_token, settings.jwt_refresh_secret, algorithms=[settings.jwt_algorithm])
         
         if payload.get("type") != "refresh":
             raise HTTPException(status_code=401, detail="Token inválido (no es refresh)")
@@ -199,14 +199,14 @@ async def refresh_access_token(request: RefreshTokenRequest):
         # Rotación de refresh token (opcional pero recomendado): revocar el anterior y dar uno nuevo
         refresh_tokens_db[jti]["revocado"] = True
         
-        new_access_token = crear_token(user["id"], user["role"], timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
+        new_access_token = crear_token(user["id"], user["role"], timedelta(minutes=settings.jwt_expire_minutes))
         new_refresh_token = crear_refresh_token(user["id"])
         
         return {
             "access_token": new_access_token,
             "refresh_token": new_refresh_token,
             "token_type": "bearer",
-            "expires_in": ACCESS_TOKEN_EXPIRE_MINUTES * 60
+            "expires_in": settings.jwt_expire_minutes * 60
         }
         
     except jwt.ExpiredSignatureError:
@@ -217,7 +217,7 @@ async def refresh_access_token(request: RefreshTokenRequest):
 @app.post("/logout")
 async def logout(request: RefreshTokenRequest):
     try:
-        payload = jwt.decode(request.refresh_token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(request.refresh_token, settings.jwt_refresh_secret, algorithms=[settings.jwt_algorithm])
         jti = payload.get("jti")
         if jti in refresh_tokens_db:
             refresh_tokens_db[jti]["revocado"] = True
@@ -269,5 +269,15 @@ async def read_users_me(token_payload: dict = Depends(verificar_jwt)):
 
 if __name__ == "__main__":
     import uvicorn
-    # Ejecutamos en el puerto 8002 para evitar conflictos con la API de Sucursal (8001)
-    uvicorn.run(app, host="0.0.0.0", port=8002)
+    
+    # Configuración HTTPS para desarrollo local
+    ssl_key = "./certs/server.key"
+    ssl_cert = "./certs/server.crt"
+    
+    if os.path.exists(ssl_key) and os.path.exists(ssl_cert) and os.getenv("USE_HTTPS_DEV") == "true":
+        print("SECURE: Iniciando Auth Service en modo HTTPS (Puerto 8444)")
+        uvicorn.run(app, host="0.0.0.0", port=8444, ssl_keyfile=ssl_key, ssl_certfile=ssl_cert)
+    else:
+        print("INSECURE: Iniciando Auth Service en modo HTTP (Puerto 8002)")
+        # Ejecutamos en el puerto 8002 para evitar conflictos con la API de Sucursal (8001)
+        uvicorn.run(app, host="0.0.0.0", port=8002)
